@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WRK</title>
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="WRK">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="splash">
+    <div class="lets">LET'S</div>
+    <img class="logo" src="icons/logo.png" alt="Put in WRK">
+  </div>
+
+  <div id="lock" class="hidden">
+    <form id="lockForm" class="lock-box" autocomplete="off">
+      <img class="lock-logo" src="icons/logo.png" alt="Put in WRK">
+      <label for="lockIn" class="dim">Enter passcode</label>
+      <input id="lockIn" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="go">
+      <div id="lockMsg" class="small" style="color:var(--bad);min-height:18px"></div>
+      <button class="btn primary block" type="submit">Unlock</button>
+    </form>
+  </div>
+
+  <div id="app">
+    <header class="top">
+      <h1 id="title"><img class="brand-img" src="icons/wrk-mark.png" alt="WRK"></h1>
+      <button class="icon-btn" data-a="settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </header>
+    <main id="view"></main>
+  </div>
+
+  <nav class="tabs">
+    <button data-a="tab" data-tab="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/></svg>Train</button>
+    <button data-a="tab" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+    <button data-a="tab" data-tab="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M8 15l3.5-4 3 2.5L20 7"/></svg>Progress</button>
+    <button data-a="tab" data-tab="body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.2"/><path d="M5 9l7-1.5L19 9M12 7.5v6.5M12 14l-3.5 7M12 14l3.5 7"/></svg>Body</button>
+    <button data-a="tab" data-tab="skills"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></svg>Skills</button>
+  </nav>
+
+  <div id="overlay" class="overlay hidden"></div>
+  <div id="rest" class="rest hidden"></div>
+  <div id="sheet"></div>
+  <div id="toast" class="toast hidden"></div>
+  <input type="file" id="photoIn" accept="image/*" class="hidden">
+  <input type="file" id="importIn" accept="application/json,.json" class="hidden">
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
