@@ -216,3 +216,16 @@ nav.tabs button.on { color: var(--accent); }
 #lockIn { text-align: center; font-size: 22px; letter-spacing: .2em; padding: 14px; }
 .shake { animation: shake .4s; }
 @keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+
+/* ---------- Coach ---------- */
+.coach { border: 1px solid #2f2a10; }
+.insight { display: flex; gap: 12px; padding: 10px 0 10px 10px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--line); margin-top: 6px; }
+.insight:last-of-type { border-bottom: 0; }
+.insight .ic { font-size: 20px; line-height: 1.2; }
+.insight .it { font-weight: 700; margin-bottom: 2px; }
+.insight.good { border-left-color: var(--good); }
+.insight.warn { border-left-color: #f59e0b; }
+.insight.tip { border-left-color: var(--accent); }
+.bal { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); margin-top: 4px; }
+.bal i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.bal b { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--ink-2); border-radius: 1px; }
