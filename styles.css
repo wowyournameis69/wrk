@@ -229,3 +229,10 @@ nav.tabs button.on { color: var(--accent); }
 .bal { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); margin-top: 4px; }
 .bal i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
 .bal b { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--ink-2); border-radius: 1px; }
+
+/* ---------- Custom WRK icons ---------- */
+.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; display: inline-block; }
+.ico-lg { width: 26px; height: 26px; display: block; }
+.insight .ic { flex: none; padding-top: 1px; }
+.set .n .ico { width: 18px; height: 18px; vertical-align: middle; }
+.btn.primary .ico, .pill.accent .ico, .toast .ico, .rest .ico { filter: brightness(0); }

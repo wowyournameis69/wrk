@@ -215,16 +215,16 @@ function coachInsights() {
   const add = (tone, icon, title, text, prio) => out.push({ tone, icon, title, text, prio });
   if (!S.workouts.length) {
     const bmi = (703 * bw) / (h * h);
-    add("info", "🧬", "Your build", `At ${Math.floor(h / 12)}'${h % 12}" and ${bw} lb (BMI ${bmi.toFixed(1)}) you're ${bmi < 20 ? "slim" : bmi < 24 ? "lean" : "solid"}. ${bmi < 23 ? "For the Bruce Lee look, build muscle with a small calorie surplus and keep your waist steady." : "Recomp: lift heavy, keep protein high and let your waist come down slowly."}`, 9);
-    add("info", "🎯", "First workout", "Start with the recommended day. I'll learn your strength from your first session and adjust every weight after that.", 8);
+    add("info", "eyes", "Your build", `At ${Math.floor(h / 12)}'${h % 12}" and ${bw} lb (BMI ${bmi.toFixed(1)}) you're ${bmi < 20 ? "slim" : bmi < 24 ? "lean" : "solid"}. ${bmi < 23 ? "For the Bruce Lee look, build muscle with a small calorie surplus and keep your waist steady." : "Recomp: lift heavy, keep protein high and let your waist come down slowly."}`, 9);
+    add("info", "victory", "First workout", "Start with the recommended day. I'll learn your strength from your first session and adjust every weight after that.", 8);
     return out;
   }
   // Consistency
   const lastT = Math.max(...S.workouts.map((w) => new Date(w.date).getTime())), idle = Math.floor((now - lastT) / DAY);
-  if (idle >= 4) add("warn", "⏰", `${idle} days since your last workout`, "Momentum matters more than perfection. Even a 30-minute Coach's Pick today keeps your streak and strength.", 10);
+  if (idle >= 4) add("warn", "shout", `${idle} days since your last workout`, "Momentum matters more than perfection. Even a 30-minute Coach's Pick today keeps your streak and strength.", 10);
   const last28 = S.workouts.filter((w) => now - new Date(w.date) < 28 * DAY).length, planned = S.days * 4, adh = Math.min(1, last28 / planned);
-  if (S.workouts.length >= 4 && adh >= 0.9) add("good", "🔥", "Elite consistency", `${last28} of ${planned} planned workouts in the last 4 weeks. This is what builds a physique.`, 4);
-  else if (S.workouts.length >= 4 && adh < 0.6) add("warn", "📅", "Consistency is your #1 lever", `You've done ${last28} of ${planned} planned workouts in 4 weeks. If ${S.days} days is too many right now, drop to ${Math.max(3, S.days - 1)} in Settings. Showing up beats a perfect plan.`, 9);
+  if (S.workouts.length >= 4 && adh >= 0.9) add("good", "victory", "Elite consistency", `${last28} of ${planned} planned workouts in the last 4 weeks. This is what builds a physique.`, 4);
+  else if (S.workouts.length >= 4 && adh < 0.6) add("warn", "shout", "Consistency is your #1 lever", `You've done ${last28} of ${planned} planned workouts in 4 weeks. If ${S.days} days is too many right now, drop to ${Math.max(3, S.days - 1)} in Settings. Showing up beats a perfect plan.`, 9);
 
   // Per-exercise: stalls, wins, load calibration
   const ids = [...new Set(S.workouts.flatMap((w) => w.exercises.map((e) => e.id)))];
@@ -237,21 +237,21 @@ function coachInsights() {
         if (++stalls > 2) continue; // don't bury you in stall notes
         const top = Math.max(...ss.at(-1).sets.map((s) => s.w)), down = r5(top * 0.9);
         const msg = ex.kind === "weight" && top && down < top ? `Deload: next time use ${down} lb (−10%) for 8–12 reps, then build back up. Sleep 7+ hours and eat enough protein.` : "Slow the lowering to 3 seconds and pause at the hardest point for 2 weeks, or try a harder variation.";
-        add("warn", "🧱", `${ex.name} has stalled`, `No new best in your last 3 sessions. ${msg}`, 7 - stalls * 0.1);
+        add("warn", "focus", `${ex.name} has stalled`, `No new best in your last 3 sessions. ${msg}`, 7 - stalls * 0.1);
         continue;
       }
     }
     const recent = ss.filter((s) => now - s.t < 35 * DAY);
     if (recent.length >= 3 && ex.kind === "weight") {
       const gain = (recent.at(-1).best - recent[0].best) / recent[0].best;
-      if (gain >= 0.05) add("good", "📈", `${ex.name} up ${Math.round(gain * 100)}%`, `Estimated max went from ${fmtN(recent[0].best)} to ${fmtN(recent.at(-1).best)} lb in ${Math.round((recent.at(-1).t - recent[0].t) / DAY)} days.`, 3 + gain * 10);
+      if (gain >= 0.05) add("good", "up", `${ex.name} up ${Math.round(gain * 100)}%`, `Estimated max went from ${fmtN(recent[0].best)} to ${fmtN(recent.at(-1).best)} lb in ${Math.round((recent.at(-1).t - recent[0].t) / DAY)} days.`, 3 + gain * 10);
     }
     // calibration from the last session vs its planned range (use program/routine range if known)
     const last = ss.at(-1); const plan = Object.values(DAYS).flatMap((d) => d.items).concat(RECOMMENDED.flatMap((r) => r.items), S.routines.flatMap((r) => r.items)).find((x) => x[0] === id);
     if (last && plan && ex.kind === "weight" && now - last.t < 10 * DAY) {
       const [, , lo, hi] = plan, first = last.sets[0];
-      if (first && first.r >= hi + 4) add("tip", "⬆️", `${ex.name} looks too light`, `You hit ${first.r} reps at ${first.w} lb, way above ${lo}–${hi}. Jump to ${r5(first.w * 1.1)} lb next time.`, 6);
-      else if (last.sets.length >= 2 && last.sets.every((s) => s.r < lo)) add("tip", "⬇️", `${ex.name} looks too heavy`, `Every set fell below ${lo} reps. Use ${r5(Math.max(...last.sets.map((s) => s.w)) * 0.9)} lb next time so you stay in the ${lo}–${hi} range where muscle grows best.`, 6);
+      if (first && first.r >= hi + 4) add("tip", "up", `${ex.name} looks too light`, `You hit ${first.r} reps at ${first.w} lb, way above ${lo}–${hi}. Jump to ${r5(first.w * 1.1)} lb next time.`, 6);
+      else if (last.sets.length >= 2 && last.sets.every((s) => s.r < lo)) add("tip", "down", `${ex.name} looks too heavy`, `Every set fell below ${lo} reps. Use ${r5(Math.max(...last.sets.map((s) => s.w)) * 0.9)} lb next time so you stay in the ${lo}–${hi} range where muscle grows best.`, 6);
     }
   }
 
@@ -260,18 +260,18 @@ function coachInsights() {
   const weakest = MUSCLES.map((g) => [g, sets[g] / SET_TARGET[g]]).sort((a, b) => a[1] - b[1]);
   if (S.workouts.some((w) => now - new Date(w.date) < 7 * DAY)) {
     const [g, ratio] = weakest[0];
-    if (ratio < 0.5) add("tip", "⚖️", `${g} are under-trained`, `${sets[g]} sets this week vs ~${SET_TARGET[g]} for your goal.${g === "Shoulders" || g === "Back" ? " These build the V-taper, so they're a priority." : ""} Coach's Pick will focus on them.`, 8 - ratio);
+    if (ratio < 0.5) add("tip", "scales", `${g} are under-trained`, `${sets[g]} sets this week vs ~${SET_TARGET[g]} for your goal.${g === "Shoulders" || g === "Back" ? " These build the V-taper, so they're a priority." : ""} Coach's Pick will focus on them.`, 8 - ratio);
     const push = sets.Chest + sets.Shoulders * 0.5, pull = sets.Back;
-    if (push > 6 && pull < push * 0.8) add("tip", "🧍", "More pulling", `You're doing more pushing (${Math.round(push)}) than pulling (${pull}) sets. Add rows or pull-ups for posture and a wider back.`, 5);
+    if (push > 6 && pull < push * 0.8) add("tip", "scales", "More pulling", `You're doing more pushing (${Math.round(push)}) than pulling (${pull}) sets. Add rows or pull-ups for posture and a wider back.`, 5);
   }
 
   // Body trend
   const slope = bodySlope(), wc = waistChange();
   if (slope != null) {
-    if (slope > 0.75) add("warn", "⚖️", "Gaining fast", `You're up ~${slope.toFixed(1)} lb/week. For a lean build, aim for +0.25–0.5 lb/week. Trim about 200 calories a day.`, 7);
-    else if (slope < -1) add("warn", "⚖️", "Losing fast", `You're down ~${Math.abs(slope).toFixed(1)} lb/week. You're already lean, so this risks losing muscle. Eat a bit more and keep protein around ${Math.round(bw)} g/day.`, 7);
-    else if (wc != null && wc <= 0 && slope >= -0.25) add("good", "✨", "Perfect recomp", `Weight is steady${slope > 0 ? " to slightly up" : ""} while your waist is ${wc < 0 ? `down ${Math.abs(wc).toFixed(1)}"` : "holding"}. That means you're adding muscle without fat.`, 5);
-  } else if (S.workouts.length >= 3 && S.body.filter((b) => b.weight).length < 3) add("info", "📏", "Log your weight", "Weigh in 2–3 times a week (and measure your waist weekly) so I can tell whether you're building muscle or fat.", 2);
+    if (slope > 0.75) add("warn", "scales", "Gaining fast", `You're up ~${slope.toFixed(1)} lb/week. For a lean build, aim for +0.25–0.5 lb/week. Trim about 200 calories a day.`, 7);
+    else if (slope < -1) add("warn", "scales", "Losing fast", `You're down ~${Math.abs(slope).toFixed(1)} lb/week. You're already lean, so this risks losing muscle. Eat a bit more and keep protein around ${Math.round(bw)} g/day.`, 7);
+    else if (wc != null && wc <= 0 && slope >= -0.25) add("good", "thumbs", "Perfect recomp", `Weight is steady${slope > 0 ? " to slightly up" : ""} while your waist is ${wc < 0 ? `down ${Math.abs(wc).toFixed(1)}"` : "holding"}. That means you're adding muscle without fat.`, 5);
+  } else if (S.workouts.length >= 3 && S.body.filter((b) => b.weight).length < 3) add("info", "eyes2", "Log your weight", "Weigh in 2–3 times a week (and measure your waist weekly) so I can tell whether you're building muscle or fat.", 2);
 
   return out.sort((a, b) => b.prio - a.prio);
 }
@@ -344,7 +344,7 @@ function strengthLevels() {
 /* ================= Schedule & reminders ================= */
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const BYDAY = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
-const NUDGES = ["It's time to WRK 💪", "Let's put in WRK 🔥", "Time to WRK out", "WRK o'clock. Let's go.", "Your WRK is waiting", "No excuses. Time to WRK.", "Be water. Then go put in WRK."];
+const NUDGES = ["It's time to WRK", "Let's put in WRK", "Time to WRK out", "WRK o'clock. Let's go.", "Your WRK is waiting", "No excuses. Time to WRK.", "Be water. Then go put in WRK."];
 const dowIdx = (d) => (new Date(d).getDay() + 6) % 7; // Mon = 0
 const fmtTime = (t) => { const [h, m] = t.split(":").map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
 function nextSession(from = new Date()) {
@@ -386,7 +386,7 @@ function addToCalendar() {
 }
 function remindersSheet() {
   const sc = S.schedule;
-  openSheet(`<h2>🔔 WRK reminders</h2>
+  openSheet(`<h2>${ico("bell")} WRK reminders</h2>
     <div class="dim small" style="margin-bottom:12px">WRK adds a repeating event to your iPhone's Calendar for each workout day. You'll get an alert at ${sc.lead ? sc.lead + " min before " : ""}<b>${fmtTime(sc.time)}</b>, even when the app is closed and you have no signal.</div>
     <div class="list" style="margin-bottom:14px">${[...sc.days].sort().map((d, k) => `<div class="row"><span><b>${DOW[d]}</b> · ${fmtTime(sc.time)}</span><span class="small dim">${esc(NUDGES[k % NUDGES.length])}</span></div>`).join("")}</div>
     <button class="btn primary block" data-a="addCal">Add reminders to Calendar</button>
@@ -483,9 +483,10 @@ function chartPointer(e) {
 }
 
 /* ================= UI plumbing ================= */
+const ico = (name, cls = "ico") => `<img class="${cls}" src="icons/ui/${name}.png" alt="">`;
 let toastT;
-function toast(msg) {
-  const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
+function toast(msg, icon) {
+  const t = $("#toast"); t.innerHTML = (icon ? ico(icon) + " " : "") + esc(msg); t.classList.remove("hidden");
   t.style.animation = "none"; t.offsetHeight; t.style.animation = "";
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.add("hidden"), 2600);
 }
@@ -536,24 +537,24 @@ function scheduleCard() {
   const doneToday = S.workouts.some((w) => ymd(w.date) === ymd(now));
   const [h, m] = sc.time.split(":").map(Number), at = new Date(now); at.setHours(h, m, 0, 0);
   let line;
-  if (todayPlanned && doneToday) line = `✅ Today's WRK is done. Recover well.`;
+  if (todayPlanned && doneToday) line = `${ico("check")} Today's WRK is done. Recover well.`;
   else if (todayPlanned && now >= at) line = `<b style="color:var(--accent)">${esc(NUDGES[now.getDate() % NUDGES.length])}</b> You planned to train at ${fmtTime(sc.time)}.`;
   else if (todayPlanned) line = `Today is a WRK day. You're training at <b>${fmtTime(sc.time)}</b>.`;
   else { const n = nextSession(); line = `Rest day. Next WRK: <b>${n ? n.toLocaleDateString(undefined, { weekday: "long" }) + " at " + fmtTime(sc.time) : "-"}</b>.`; }
   return `<div class="card"><div class="card-head" style="margin-bottom:6px"><h2>Schedule</h2><span class="small muted">${[...sc.days].sort().map((d) => DOW[d]).join(" · ")}</span></div>
     <div class="dim">${line}</div>
-    ${sc.calAdded ? `<div class="small muted" style="margin-top:8px">🔔 Reminders are in your Calendar. <button class="small" style="color:var(--accent);font-weight:700" data-a="remind">Re-add</button></div>`
-      : `<button class="btn sm primary block" style="margin-top:12px" data-a="remind">🔔 Turn on workout reminders</button>`}</div>`;
+    ${sc.calAdded ? `<div class="small muted" style="margin-top:8px">${ico("bell")} Reminders are in your Calendar. <button class="small" style="color:var(--accent);font-weight:700" data-a="remind">Re-add</button></div>`
+      : `<button class="btn sm primary block" style="margin-top:12px" data-a="remind">${ico("bell")} Turn on workout reminders</button>`}</div>`;
 }
 
 function insightHTML(x) {
-  return `<div class="insight ${x.tone}"><div class="ic">${x.icon}</div><div><div class="it">${esc(x.title)}</div><div class="small dim">${esc(x.text)}</div></div></div>`;
+  return `<div class="insight ${x.tone}"><div class="ic">${ico(x.icon, "ico-lg")}</div><div><div class="it">${esc(x.title)}</div><div class="small dim">${esc(x.text)}</div></div></div>`;
 }
 function coachCard() {
   const ins = coachInsights().slice(0, 2);
-  return `<div class="card coach"><div class="card-head" style="margin-bottom:2px"><h2>🧠 WRK Coach</h2><button class="small" style="color:var(--accent);font-weight:700" data-a="tab" data-tab="progress">All notes ›</button></div>
+  return `<div class="card coach"><div class="card-head" style="margin-bottom:2px"><h2>${ico("brain")} WRK Coach</h2><button class="small" style="color:var(--accent);font-weight:700" data-a="tab" data-tab="progress">All notes ›</button></div>
     ${ins.map(insightHTML).join("")}
-    <button class="btn block" style="margin-top:10px" data-a="coachPick">⚡ Coach's Pick: a workout built for you today</button></div>`;
+    <button class="btn block" style="margin-top:10px" data-a="coachPick">${ico("bolt")} Coach's Pick: a workout built for you today</button></div>`;
 }
 function scoreRing(v) {
   const r = 42, c = 2 * Math.PI * r;
@@ -594,7 +595,7 @@ const VIEWS = {
       ${scheduleCard()}
       <div class="card"><div class="card-head"><h2>This week</h2><span class="pill ${thisWeek >= S.days ? "accent" : ""} num">${thisWeek} / ${S.days} lifts</span></div>
         ${weekDots()}
-        <div class="small muted" style="margin-top:10px">${streak ? `🔥 ${streak}-week streak of hitting your goal.` : `Hit ${S.days} lifts this week to start a streak.`} Dashed = planned · outlined = cardio.</div></div>
+        <div class="small muted" style="margin-top:10px">${streak ? `${ico("bolt")} ${streak}-week streak of hitting your goal.` : `Hit ${S.days} lifts this week to start a streak.`} Dashed = planned · outlined = cardio.</div></div>
 
       <div class="card-head" style="margin:8px 2px 0"><h2>Your program</h2><span class="small muted">${esc(prog.name)}</span></div>
       <div class="card" style="padding:4px 16px"><div class="list">${prog.rotation.map((k, i) => `<button class="row" style="width:100%;text-align:left" data-a="showRoutine" data-id="${k}">
@@ -667,9 +668,9 @@ const VIEWS = {
           ${sc.parts.map((p) => `<div style="margin-top:10px"><div style="display:flex;justify-content:space-between" class="small"><b>${p.k}</b><span class="muted num">${Math.round(p.v * p.w)}/${p.w}</span></div>
             <div class="bar" style="margin:4px 0 2px"><i style="width:${p.v * 100}%"></i></div><div class="small muted">${esc(p.note)}</div></div>`).join("")}</div>`;
       })()}
-      <div class="card coach"><div class="card-head" style="margin-bottom:2px"><h2>🧠 Coach notes</h2></div>
+      <div class="card coach"><div class="card-head" style="margin-bottom:2px"><h2>${ico("brain")} Coach notes</h2></div>
         ${coachInsights().map(insightHTML).join("") || `<div class="small muted">Nothing to flag. Keep putting in WRK.</div>`}
-        <button class="btn block" style="margin-top:10px" data-a="coachPick">⚡ Coach's Pick for today</button></div>
+        <button class="btn block" style="margin-top:10px" data-a="coachPick">${ico("bolt")} Coach's Pick for today</button></div>
       <div class="card"><div class="card-head"><h2>Strength level</h2><span class="small muted">at ${bodyWeightNow()} lb</span></div>
         <div class="list">${strengthLevels().map((x) => x.val == null
           ? `<div class="row"><span>${x.name}</span><span class="small muted">not logged yet</span></div>`
@@ -679,7 +680,7 @@ const VIEWS = {
         <div class="small muted" style="margin-top:8px">Rough standards for your body weight. Lifts use your estimated 1-rep max.</div></div>
       <div class="card"><div class="card-head"><h2>Muscle balance</h2><span class="small muted">sets this week</span></div>
         ${(() => { const st = setsByGroup(7); return MUSCLES.map((g) => { const t = SET_TARGET[g], v = st[g], max = t * 1.5;
-          return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between" class="small"><span>${g}</span><span class="num ${v >= t ? "" : "muted"}">${v} / ${t}${v >= t ? " ✓" : ""}</span></div>
+          return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between" class="small"><span>${g}</span><span class="num ${v >= t ? "" : "muted"}">${v} / ${t}${v >= t ? " " + ico("check") : ""}</span></div>
             <div class="bal"><i style="width:${Math.min(1, v / max) * 100}%"></i><b style="left:${(t / max) * 100}%"></b></div></div>`; }).join(""); })()}
         <div class="small muted" style="margin-top:8px">The line marks the weekly target for a lean V-taper. Shoulders and back are weighted highest.</div></div>
       <div class="grid3"><div class="stat"><div class="v num">${total}</div><div class="l">Workouts</div></div>
@@ -772,7 +773,7 @@ function exCard(e, i) {
         const prevR = last?.sets[j]?.r;
         const rPh = prevR ?? `${e.lo}–${e.hi}`;
         const wInput = kind === "time" ? "" : `<input class="num" inputmode="decimal" data-ex="${i}" data-set="${j}" data-f="w" value="${esc(s.w)}" placeholder="${esc(sug.w === "" ? (kind === "bw" ? "0" : "") : sug.w)}">`;
-        return `<div class="set ${s.done ? "done" : ""}"><span class="n">${s.pr ? "🏆" : j + 1}</span>${wInput}
+        return `<div class="set ${s.done ? "done" : ""}"><span class="n">${s.pr ? ico("victory") : j + 1}</span>${wInput}
           <input class="num" inputmode="numeric" data-ex="${i}" data-set="${j}" data-f="r" value="${esc(s.r)}" placeholder="${esc(rPh)}" ${kind === "time" ? 'style="grid-column:span 2"' : ""}>
           <button class="chk" data-a="check" data-ex="${i}" data-set="${j}" aria-label="Complete set">${I.check}</button></div>`;
       }).join("")}
@@ -857,7 +858,7 @@ function finishWorkout() {
     <div class="grid3" style="margin:16px 0"><div class="stat" style="background:var(--surface-2)"><div class="v num">${fmtDur(w.dur).replace(" min", "")}</div><div class="l">${w.dur < 3600 ? "minutes" : "time"}</div></div>
       <div class="stat" style="background:var(--surface-2)"><div class="v num">${sets}</div><div class="l">sets</div></div>
       <div class="stat" style="background:var(--surface-2)"><div class="v num">${(volumeOf(w) / 1000).toFixed(1)}k</div><div class="l">lb volume</div></div></div>
-    ${prs.length ? `<div class="card" style="background:var(--surface-2);margin-bottom:14px"><b>🏆 ${prs.length} new PR${prs.length > 1 ? "s" : ""}</b><div class="small dim">${esc([...new Set(prs)].join(", "))}</div></div>` : ""}
+    ${prs.length ? `<div class="card" style="background:var(--surface-2);margin-bottom:14px"><b>${ico("victory")} ${prs.length} new PR${prs.length > 1 ? "s" : ""}</b><div class="small dim">${esc([...new Set(prs)].join(", "))}</div></div>` : ""}
     <div class="small muted" style="text-align:center;margin-bottom:14px">Weekly goal: ${weekCounts().get(weekStart(new Date()).getTime()) || 0} / ${S.days}</div>
     ${(!a.routineId || a.routineId === "coach") && !a.dayKey ? `<button class="btn block" style="margin-bottom:10px" data-a="saveAsRoutine">Save as a routine</button>` : ""}
     <button class="btn primary block" data-a="closeSheet">Done</button>`);
@@ -891,8 +892,8 @@ function settingsSheet(first = false) {
     <div class="grid2" style="margin-top:12px"><div class="field"><label>About what time?</label><input id="sTime" type="time" value="${S.schedule.time}"></div>
       <div class="field"><label>Remind me</label><select id="sLead">${[[0, "At that time"], [15, "15 min before"], [30, "30 min before"], [60, "1 hour before"]].map(([v, l]) => `<option value="${v}" ${S.schedule.lead === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
     <div class="small dim" id="progNote" style="margin:0 0 16px"><b>${esc(program().name)}</b>: ${esc(program().note)}</div>
-    ${first ? "" : `<button class="btn block" style="justify-content:space-between;margin-bottom:10px" data-a="remind"><span>🔔 Workout reminders</span><span class="muted small">${S.schedule.calAdded ? "On ›" : "Set up ›"}</span></button>`}
-    ${first ? "" : `<button class="btn block" style="justify-content:space-between;margin-bottom:16px" data-a="gym"><span>🏋️ My gym equipment</span><span class="muted small">${S.equipment.length} of ${EQUIPMENT.length} ›</span></button>`}
+    ${first ? "" : `<button class="btn block" style="justify-content:space-between;margin-bottom:10px" data-a="remind"><span>${ico("bell")} Workout reminders</span><span class="muted small">${S.schedule.calAdded ? "On ›" : "Set up ›"}</span></button>`}
+    ${first ? "" : `<button class="btn block" style="justify-content:space-between;margin-bottom:16px" data-a="gym"><span>${ico("thumbs2")} My gym equipment</span><span class="muted small">${S.equipment.length} of ${EQUIPMENT.length} ›</span></button>`}
     <div class="eyebrow" style="margin-bottom:8px">You</div>
     <div class="grid3"><div class="field"><label>Height ft</label><input id="sFt" inputmode="numeric" value="${Math.floor(p.heightIn / 12)}"></div><div class="field"><label>in</label><input id="sIn" inputmode="numeric" value="${p.heightIn % 12}"></div><div class="field"><label>Age</label><input id="sAge" inputmode="numeric" value="${p.age}"></div></div>
     <div class="field"><label>Starting weight (lb)</label><input id="sW" inputmode="decimal" value="${p.weight}"></div>
@@ -944,7 +945,7 @@ const A = {
     const others = e.sets.filter((x, k) => k !== j && x.done).map((x) => ({ w: parseFloat(x.w) || 0, r: parseFloat(x.r) || 0 }));
     const prevBest = bestFor(e.id, others);
     s.pr = prevBest != null && lastFor(e.id) && setScore(ex.kind, cur) > prevBest;
-    if (s.pr) toast(`🏆 New PR: ${ex.name}`);
+    if (s.pr) toast(`New PR: ${ex.name}`, "victory");
     save(); startRest(e.id); renderActive();
   },
   addSet: (b) => { const e = S.active.exercises[+b.dataset.i]; const l = e.sets.at(-1); e.sets.push({ w: l?.w ?? "", r: "", done: false }); save(); renderActive(); },
@@ -1031,7 +1032,7 @@ const A = {
     const min = num("cMin"), dist = num("cDist"), rounds = num("cRounds");
     if (!min && !dist && !rounds) return toast("Add minutes, miles or rounds");
     S.cardio.push({ id: uid(), date: fromInputDate(val("cDate")), type: val("cType"), min, dist, rounds, rpe: +val("cRpe"), notes: val("cNotes").trim() });
-    save(); closeSheet(); render(); toast("Cardio logged 💪");
+    save(); closeSheet(); render(); toast("Cardio logged", "thumbs2");
   },
   showCardio: (b) => {
     const c = S.cardio.find((x) => x.id === b.dataset.id);
@@ -1044,7 +1045,7 @@ const A = {
   showWk: (b) => {
     const w = S.workouts.find((x) => x.id === b.dataset.id);
     openSheet(`<h2>${esc(w.title)}</h2><div class="dim">${fmtDate(w.date)} · ${fmtDur(w.dur)} · ${fmtN(volumeOf(w))} lb</div>
-      ${w.exercises.map((e) => { const ex = getEx(e.id); return `<div style="margin-top:14px"><b>${esc(ex.name)}</b><div class="small dim num">${e.sets.map((s) => (s.pr ? "🏆 " : "") + (ex.kind === "weight" ? `${s.w} × ${s.r}` : ex.kind === "time" ? `${s.r}s` : `${s.w ? "+" + s.w + " × " : ""}${s.r} reps`)).join(" · ")}</div></div>`; }).join("")}
+      ${w.exercises.map((e) => { const ex = getEx(e.id); return `<div style="margin-top:14px"><b>${esc(ex.name)}</b><div class="small dim num">${e.sets.map((s) => (s.pr ? ico("victory") + " " : "") + (ex.kind === "weight" ? `${s.w} × ${s.r}` : ex.kind === "time" ? `${s.r}s` : `${s.w ? "+" + s.w + " × " : ""}${s.r} reps`)).join(" · ")}</div></div>`; }).join("")}
       <button class="btn danger block" style="margin-top:20px" data-a="delWk" data-id="${w.id}">Delete workout</button>`);
   },
   delWk: (b) => { if (!confirm("Delete this workout? This can't be undone.")) return; S.workouts = S.workouts.filter((x) => x.id !== b.dataset.id); save(); closeSheet(); render(); },
