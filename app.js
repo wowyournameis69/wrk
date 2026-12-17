@@ -36,6 +36,7 @@ const defaults = () => ({
   schedule: { days: [0, 2, 4], time: "18:00", lead: 0, calAdded: false },
   equipment: EQUIPMENT.map((e) => e[0]),
   active: null,
+  lastBackup: null, backupCounts: null, backupSnooze: 0,
 });
 let S = load();
 function load() {
@@ -402,7 +403,7 @@ const idb = (() => {
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   }));
   const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction("photos", mode); const req = fn(t.objectStore("photos")); t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error); }); };
-  return { all: () => tx("readonly", (s) => s.getAll()), put: (o) => tx("readwrite", (s) => s.put(o)), del: (id) => tx("readwrite", (s) => s.delete(id)) };
+  return { all: () => tx("readonly", (s) => s.getAll()), put: (o) => tx("readwrite", (s) => s.put(o)), del: (id) => tx("readwrite", (s) => s.delete(id)), clear: () => tx("readwrite", (s) => s.clear()) };
 })();
 async function loadPhotos() {
   try {
@@ -412,6 +413,42 @@ async function loadPhotos() {
   } catch (e) { ui.photos = []; }
   if (ui.tab === "body") render();
 }
+/* ================= Backups ================= */
+const blobToData = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+const dataToBlob = async (d) => (await fetch(d)).blob();
+const hasData = () => S.workouts.length + S.cardio.length + S.body.length > 0;
+const daysSince = (iso) => (iso ? Math.floor((Date.now() - new Date(iso)) / DAY) : null);
+// Anything logged since the last backup?
+const entryCounts = () => ({ w: S.workouts.length, other: S.cardio.length + S.body.length });
+function newSinceBackup() {
+  const now = entryCounts(), was = S.backupCounts || { w: 0, other: 0 };
+  return { w: Math.max(0, now.w - was.w), other: Math.max(0, now.other - was.other) };
+}
+// Show the nudge when it's been 7+ days (or never) and there's new stuff to protect.
+function backupDue() {
+  if (!hasData() || (S.backupSnooze && Date.now() < S.backupSnooze)) return false;
+  const n = newSinceBackup(); if (!n.w && !n.other) return false;
+  const since = daysSince(S.lastBackup);
+  return since == null ? S.workouts.length >= 2 || n.other >= 3 : since >= 7;
+}
+function backupLabel() {
+  const d = daysSince(S.lastBackup);
+  return d == null ? "Never backed up" : d === 0 ? "Backed up today" : d === 1 ? "Backed up yesterday" : `Last backup ${d} days ago`;
+}
+function backupCard() {
+  if (!backupDue()) return "";
+  const n = newSinceBackup(), what = [n.w && `${n.w} workout${n.w > 1 ? "s" : ""}`, n.other && `${n.other} other entr${n.other > 1 ? "ies" : "y"}`].filter(Boolean).join(" and ");
+  return `<div class="card backup-card"><div class="card-head" style="margin-bottom:6px"><h2>${ico("shout")} Back up your WRK</h2></div>
+    <div class="small dim">${backupLabel()}. Not saved anywhere else yet: ${what}. If your phone is lost or WRK gets deleted, they're gone.</div>
+    <div class="row-btns" style="margin-top:12px"><button class="btn sm" data-a="snoozeBackup">Later</button><button class="btn sm primary" style="flex:2" data-a="export">Back up now</button></div></div>`;
+}
+async function buildBackup() {
+  let photos = [];
+  try { photos = await Promise.all((await idb.all()).map(async (p) => ({ id: p.id, date: p.date, pose: p.pose, data: await blobToData(p.blob) }))); } catch (e) {}
+  return { ...S, active: null, backupSnooze: 0, exportedAt: new Date().toISOString(), photos };
+}
+function markBackedUp() { S.lastBackup = new Date().toISOString(); S.backupCounts = entryCounts(); S.backupSnooze = 0; save(); render(); }
+
 async function compress(file) {
   const url = URL.createObjectURL(file);
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
@@ -590,6 +627,7 @@ const VIEWS = {
     return `
       ${ios && !standalone ? `<div class="card small"><b>Install WRK:</b> tap the Share button in Safari, then <b>Add to Home Screen</b>. It'll open full-screen like a normal app.</div>` : ""}
       ${hero}
+      ${S.active ? "" : backupCard()}
       <div class="row-btns"><button class="btn" data-a="cardioSheet">+ Log cardio</button><button class="btn" data-a="start" ${S.active ? "disabled" : ""}>Empty workout</button></div>
       ${coachCard()}
       ${scheduleCard()}
@@ -900,9 +938,11 @@ function settingsSheet(first = false) {
     ${first ? "" : `<div class="eyebrow" style="margin:6px 0 8px">Rest timer (seconds)</div>
     <div class="grid2"><div class="field"><label>Big lifts</label><input id="sRH" inputmode="numeric" value="${S.rest.heavy}"></div><div class="field"><label>Everything else</label><input id="sRL" inputmode="numeric" value="${S.rest.light}"></div></div>`}
     <button class="btn primary block" data-a="saveSettings" data-first="${first ? 1 : ""}">${first ? "Let's go" : "Save"}</button>
+    ${first ? `<button class="btn sm block" style="margin-top:10px" data-a="import">New phone? Restore a backup</button>` : ""}
     ${first ? "" : `<div class="eyebrow" style="margin:22px 0 8px">Your data</div>
-    <div class="small muted" style="margin-bottom:10px">Everything lives on this phone. Export a backup now and then. Photos aren't included in the backup.</div>
-    <div class="row-btns"><button class="btn sm" data-a="export">Export backup</button><button class="btn sm" data-a="import">Import backup</button></div>
+    <div class="small dim" style="margin-bottom:4px">${ico(S.lastBackup && daysSince(S.lastBackup) < 8 ? "check" : "shout")} <b>${backupLabel()}</b></div>
+    <div class="small muted" style="margin-bottom:10px">Everything lives only on this phone. A backup is one file with your workouts, weigh-ins, skills, routines and photos. Tap <b>Save to Files</b> in the share menu and pick iCloud Drive so it's safe even if you lose your phone. WRK reminds you weekly.</div>
+    <div class="row-btns"><button class="btn sm primary" data-a="export">Back up now</button><button class="btn sm" data-a="import">Restore backup</button></div>
     <button class="btn sm block" style="margin-top:10px" data-a="resetRot">Restart program at Day 1</button>
     <button class="btn sm danger block" style="margin-top:10px" data-a="wipe">Erase all data</button>
     <div class="small muted" style="text-align:center;margin-top:16px">WRK v1.0</div>`}`);
@@ -1099,11 +1139,18 @@ const A = {
   },
   resetRot: () => { S.rot = 0; save(); closeSheet(); render(); toast("Program restarted at Day 1"); },
   export: async () => {
-    const data = { ...S, active: null };
+    toast("Packing your backup…");
+    const data = await buildBackup();
     const file = new File([JSON.stringify(data)], `wrk-backup-${ymd(new Date())}.json`, { type: "application/json" });
-    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: "WRK backup" }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    const done = () => { markBackedUp(); toast(`Backup ready${data.photos.length ? ` (${data.photos.length} photo${data.photos.length > 1 ? "s" : ""})` : ""}`, "check"); };
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "WRK backup" }); return done(); }
+      catch (e) { if (e.name === "AbortError") return toast("Backup not saved"); }
+    }
     const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    done();
   },
+  snoozeBackup: () => { S.backupSnooze = Date.now() + 3 * DAY; save(); render(); toast("I'll remind you in 3 days"); },
   import: () => $("#importIn").click(),
   wipe: () => {
     if (!confirm("Erase ALL workouts, cardio, weigh-ins and skills from this phone? This can't be undone.")) return;
@@ -1141,8 +1188,13 @@ $("#importIn").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
     const d = JSON.parse(await f.text()); if (!d.v || !Array.isArray(d.workouts)) throw 0;
-    if (!confirm(`Replace your data with this backup (${d.workouts.length} workouts)?`)) return;
-    S = { ...defaults(), ...d, active: null }; save(); closeSheet(); render(); toast("Backup restored");
+    const ph = Array.isArray(d.photos) ? d.photos : null;
+    const when = d.exportedAt ? ` from ${fmtDate(d.exportedAt)}` : "";
+    if (!confirm(`Replace everything on this phone with this backup${when}?\n\n${d.workouts.length} workouts${ph ? `, ${ph.length} photos` : ""}`)) return;
+    const { photos, exportedAt, ...rest } = d;
+    if (ph) { await idb.clear(); for (const p of ph) await idb.put({ id: p.id, date: p.date, pose: p.pose, blob: await dataToBlob(p.data) }); }
+    S = { ...defaults(), ...rest, active: null, lastBackup: exportedAt || rest.lastBackup || null, backupSnooze: 0 };
+    S.backupCounts = entryCounts(); S.profile.setup = true; save(); closeSheet(); render(); loadPhotos(); toast("Backup restored", "check");
   } catch (err) { toast("That doesn't look like a WRK backup"); }
 });
 
@@ -1162,6 +1214,8 @@ ui.wkOpen = !!S.active;
 render(); renderRest(); loadPhotos();
 const splash = $("#splash");
 let splashGone = false;
+// Ask the browser not to clear WRK's storage when space runs low.
+navigator.storage?.persist?.().catch(() => {});
 const afterUnlock = () => { if (!S.profile.setup) setTimeout(() => settingsSheet(true), 250); };
 const hideSplash = () => { if (splashGone) return; splashGone = true; splash.classList.add("out"); if (isLocked()) showLock(); else afterUnlock(); };
 

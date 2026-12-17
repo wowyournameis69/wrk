@@ -236,3 +236,4 @@ nav.tabs button.on { color: var(--accent); }
 .insight .ic { flex: none; padding-top: 1px; }
 .set .n .ico { width: 18px; height: 18px; vertical-align: middle; }
 .btn.primary .ico, .pill.accent .ico, .toast .ico, .rest .ico { filter: brightness(0); }
+.backup-card { box-shadow: inset 0 0 0 1.5px var(--accent); }
