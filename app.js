@@ -1,4 +1,4 @@
-import { EXERCISES, DAYS, PROGRAMS, CARDIO_TYPES, SKILLS, QUOTES, EQUIPMENT, GYM_PRESETS, RECOMMENDED } from "./data.js";
+import { EXERCISES, DAYS, PROGRAMS, CARDIO_TYPES, SKILLS, QUOTES, EQUIPMENT, GYM_PRESETS, RECOMMENDED, LOOKS } from "./data.js";
 import { LOCK } from "./lock.js";
 
 /* ================= Helpers ================= */
@@ -27,7 +27,7 @@ const I = {
 /* ================= State ================= */
 const defaults = () => ({
   v: 1,
-  profile: { heightIn: null, weight: null, age: null, setup: false },
+  profile: { heightIn: null, weight: null, age: null, look: null, setup: false },
   days: 3,
   rot: 0,
   rest: { heavy: 150, light: 90 },
@@ -186,6 +186,12 @@ const STANDARDS = [
 const LEVELS = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"];
 
 function bodyWeightNow() { const b = [...S.body].filter((x) => x.weight).sort((a, z) => a.date.localeCompare(z.date)); return b.at(-1)?.weight || S.profile.weight || null; }
+const myLook = () => LOOKS.find((l) => l.id === S.profile.look) || null;
+const recsForLook = () => { const l = myLook(); if (!l) return RECOMMENDED; const rank = (r) => { const i = l.recs.indexOf(r.id); return i < 0 ? 99 : i; }; return [...RECOMMENDED].sort((a, b) => rank(a) - rank(b)); };
+const fmtRate = ([a, b]) => (a === 0 && b === 0 ? "Hold steady" : `${a > 0 ? "+" : a < 0 ? "−" : ""}${Math.abs(a)} to ${b > 0 ? "+" : b < 0 ? "−" : ""}${Math.abs(b)} lb/week`);
+function lookPicker() {
+  return `<div class="looks">${LOOKS.map((l) => `<button class="look ${S.profile.look === l.id ? "on" : ""}" data-a="pickLook" data-id="${l.id}"><b>${l.name}</b><span>${l.sub}</span></button>`).join("")}</div>`;
+}
 const hasStats = () => !!(S.profile.heightIn && bodyWeightNow());
 function setsByGroup(days, end = Date.now()) {
   const out = Object.fromEntries(MUSCLES.map((g) => [g, 0])), start = end - days * DAY;
@@ -224,7 +230,8 @@ function coachInsights() {
   if (!S.workouts.length) {
     if (!hasStats()) { add("tip", "eyes", "Want coaching for your body?", "Add your height and weight in Settings. I'll use them for starting weights, strength levels and lean targets.", 9); add("info", "victory", "First workout", "Start with the recommended day. I'll learn your strength from your first session and adjust every weight after that.", 8); return out; }
     const bmi = (703 * bw) / (h * h);
-    add("info", "eyes", "Your build", `At ${Math.floor(h / 12)}'${h % 12}" and ${bw} lb (BMI ${bmi.toFixed(1)}) you're ${bmi < 20 ? "slim" : bmi < 24 ? "lean" : "solid"}. ${bmi < 23 ? "For the Bruce Lee look, build muscle with a small calorie surplus and keep your waist steady." : "Recomp: lift heavy, keep protein high and let your waist come down slowly."}`, 9);
+    const lk = myLook();
+    add("info", "eyes", "Your build", `At ${Math.floor(h / 12)}'${h % 12}" and ${bw} lb (BMI ${bmi.toFixed(1)}) you're ${bmi < 20 ? "slim" : bmi < 24 ? "lean" : "solid"}. ${lk ? `Goal: ${lk.name}. ${lk.plan}` : "Pick a goal look in Settings or on the Body tab and I'll set your plan around it."}`, 9);
     add("info", "victory", "First workout", "Start with the recommended day. I'll learn your strength from your first session and adjust every weight after that.", 8);
     return out;
   }
@@ -274,11 +281,13 @@ function coachInsights() {
     if (push > 6 && pull < push * 0.8) add("tip", "scales", "More pulling", `You're doing more pushing (${Math.round(push)}) than pulling (${pull}) sets. Add rows or pull-ups for posture and a wider back.`, 5);
   }
 
-  // Body trend
-  const slope = bodySlope(), wc = waistChange();
+  // Body trend, judged against the goal look's target rate
+  const slope = bodySlope(), wc = waistChange(), lk = myLook(), [rLo, rHi] = lk ? lk.rate : [-0.25, 0.5], goal = lk ? `For ${lk.name.toLowerCase()}` : "For a lean build";
+  if (!lk && S.profile.setup) add("tip", "eyes", "Pick your goal look", "Skinny, toned, fit, athletic, built or strong & thick. Set it in Settings or on the Body tab and I'll tune your targets and workouts to it.", 3);
   if (slope != null) {
-    if (slope > 0.75) add("warn", "scales", "Gaining fast", `You're up ~${slope.toFixed(1)} lb/week. For a lean build, aim for +0.25–0.5 lb/week. Trim about 200 calories a day.`, 7);
-    else if (slope < -1) add("warn", "scales", "Losing fast", `You're down ~${Math.abs(slope).toFixed(1)} lb/week. You're already lean, so this risks losing muscle. Eat a bit more and keep protein around ${Math.round(bw)} g/day.`, 7);
+    if (slope > rHi + 0.35) add("warn", "scales", "Gaining fast", `You're up ~${slope.toFixed(1)} lb/week. ${goal}, aim for ${fmtRate([rLo, rHi])}. Trim about 200 calories a day.`, 7);
+    else if (slope < rLo - 0.5) add("warn", "scales", "Losing fast", `You're down ~${Math.abs(slope).toFixed(1)} lb/week. ${goal}, aim for ${fmtRate([rLo, rHi])}. Losing this fast risks muscle. Eat a bit more and keep protein around ${Math.round(bw)} g/day.`, 7);
+    else if (lk && rLo > 0 && slope < rLo - 0.1) add("tip", "scales", "Eat a bit more", `You're at ~${slope.toFixed(1)} lb/week. ${goal}, aim for ${fmtRate([rLo, rHi])}. Add about 250 calories a day.`, 6);
     else if (wc != null && wc <= 0 && slope >= -0.25) add("good", "thumbs", "Perfect recomp", `Weight is steady${slope > 0 ? " to slightly up" : ""} while your waist is ${wc < 0 ? `down ${Math.abs(wc).toFixed(1)}"` : "holding"}. That means you're adding muscle without fat.`, 5);
   } else if (S.workouts.length >= 3 && S.body.filter((b) => b.weight).length < 3) add("info", "eyes2", "Log your weight", "Weigh in 2–3 times a week (and measure your waist weekly) so I can tell whether you're building muscle or fat.", 2);
 
@@ -654,8 +663,8 @@ const VIEWS = {
         <div><div style="font-weight:700">${esc(r.name)}</div><div class="small muted">${r.items.length} exercises · ${esc(r.items.slice(0, 3).map(([id]) => getEx(id).name).join(", "))}${r.items.length > 3 ? "…" : ""}</div></div><span class="muted">›</span></button>`).join("")}</div></div>`
         : `<div class="card small dim">Build your own workouts, or copy one of the recommended ones below and make it yours.</div>`}
 
-      <div class="card-head" style="margin:8px 2px 0"><h2>Recommended for your physique</h2></div>
-      ${RECOMMENDED.map(recCard).join("")}
+      <div class="card-head" style="margin:8px 2px 0"><h2>Recommended for ${myLook() ? `the ${esc(myLook().name.toLowerCase())} look` : "your physique"}</h2>${myLook() ? "" : `<button class="small" style="color:var(--accent);font-weight:700" data-a="lookSheet">Pick a look ›</button>`}</div>
+      ${recsForLook().map(recCard).join("")}
       <div class="muted small" style="text-align:center;padding:6px 0">“${esc(QUOTES[new Date().getDate() % QUOTES.length])}”</div>`;
   },
 
@@ -748,8 +757,9 @@ const VIEWS = {
     const B = [...S.body].sort((a, b) => a.date.localeCompare(b.date));
     const ws = B.filter((b) => b.weight), wa = B.filter((b) => b.waist);
     const cur = ws.at(-1)?.weight ?? S.profile.weight ?? null, first = ws[0]?.weight ?? cur, waist = wa.at(-1)?.waist;
-    const h = S.profile.heightIn, target = h ? Math.round(h * 0.45 * 2) / 2 : null, ratio = waist && h ? waist / h : null;
-    const protein = cur ? [Math.round(cur * 0.8), Math.round(cur * 1.0)] : null;
+    const lk = myLook(), pr = lk ? lk.protein : [0.8, 1.0];
+    const h = S.profile.heightIn, target = h && (!lk || lk.waist) ? Math.round(h * (lk ? lk.waist : 0.45) * 2) / 2 : null, ratio = waist && h ? waist / h : null;
+    const protein = cur ? [Math.round(cur * pr[0]), Math.round(cur * pr[1])] : null;
     const diff = cur ? cur - first : 0;
     const metric = ui.bodyMetric;
     const pts = (metric === "weight" ? ws : wa).map((b) => ({ t: new Date(b.date).getTime(), y: b[metric] }));
@@ -763,13 +773,14 @@ const VIEWS = {
       <div class="card"><div class="card-head"><h2>Trend</h2></div>
         <div class="seg" style="margin-bottom:12px"><button class="${metric === "weight" ? "on" : ""}" data-a="bodyMetric" data-m="weight">Weight</button><button class="${metric === "waist" ? "on" : ""}" data-a="bodyMetric" data-m="waist">Waist</button></div>
         ${lineChart("body", pts, (p) => `${p.y} ${unit} · ${fmtDate(p.t, { month: "short", day: "numeric" })}`, (v) => +v.toFixed(1))}</div>
-      <div class="card"><div class="eyebrow">Your lean targets</div>
+      <div class="card"><div class="card-head" style="margin-bottom:4px"><div class="eyebrow">Your targets</div><button class="pill ${lk ? "accent" : ""}" style="padding:5px 11px" data-a="lookSheet">${lk ? `Goal: ${lk.name} ›` : "Choose your goal look ›"}</button></div>
         <div class="list" style="margin-top:6px">
-          <div class="row"><span>Waist (shredded zone)</span><b class="num">${target ? `≤ ${target}"` : "Add height in Settings"}</b></div>
+          ${lk ? `<div class="row"><span>Weight change</span><b class="num">${fmtRate(lk.rate)}</b></div>` : ""}
+          <div class="row"><span>Waist</span><b class="num">${lk && !lk.waist ? "No target" : target ? `≤ ${target}"` : "Add height in Settings"}</b></div>
           <div class="row"><span>Protein per day</span><b class="num">${protein ? `${protein[0]}–${protein[1]} g` : "Log your weight"}</b></div>
           <div class="row"><span>Weigh-ins</span><b>Same time, 2–3×/week</b></div></div>
-        <div class="small dim" style="margin-top:8px">${!(cur && h) ? `Add your height in Settings and log your weight, and I'll tailor these targets to your body.`
-          : (703 * cur) / (h * h) < 24 ? `At ${cur} lb and ${Math.floor(h / 12)}'${h % 12}" you're already fairly lean. The play is a slow <b>recomp</b>: keep weight within a few pounds while your lifts go up and your waist stays the same or shrinks. That's how you get the Bruce Lee look: more muscle, same frame, sharper definition.`
+        <div class="small dim" style="margin-top:8px">${lk ? `<b>${lk.name}:</b> ${lk.plan}` : !(cur && h) ? `Add your height in Settings and log your weight, and I'll tailor these targets to your body.`
+          : (703 * cur) / (h * h) < 24 ? `At ${cur} lb and ${Math.floor(h / 12)}'${h % 12}" you're already fairly lean. The play is a slow <b>recomp</b>: keep weight within a few pounds while your lifts go up and your waist stays the same or shrinks. More muscle, same frame, sharper definition. Pick a goal look to get a plan built for it.`
           : `At ${cur} lb and ${Math.floor(h / 12)}'${h % 12}", the play is a slow <b>cut</b>: lose about 0.5–1 lb a week with high protein while your lifts hold or climb. Your waist coming down is the number that matters.`}</div></div>
       <div class="card"><div class="card-head"><h2>Progress photos</h2><button class="btn sm primary" data-a="photoSheet">+ Add</button></div>
         ${ui.photos.length >= 2 ? `<button class="btn sm block" style="margin-bottom:10px" data-a="compare">Compare first vs. latest</button>` : ""}
@@ -950,7 +961,7 @@ function bodySheet() {
 function settingsSheet(first = false) {
   const p = S.profile;
   openSheet(`<h2>${first ? "Welcome to WRK" : "Settings"}</h2>
-    ${first ? `<div class="dim small" style="margin-bottom:14px">Three quick things and you're in. You can change any of it later in Settings.</div>` : ""}
+    ${first ? `<div class="dim small" style="margin-bottom:14px">A few quick things and you're in. You can change any of it later in Settings.</div>` : ""}
     <div class="eyebrow" style="margin-bottom:8px">${first ? "1 · " : ""}Workout days <span id="dayCount" style="text-transform:none;letter-spacing:0">(${S.schedule.days.length}/week)</span></div>
     <div class="seg" id="daysSeg" style="gap:3px">${DOW.map((d, i) => `<button class="${S.schedule.days.includes(i) ? "on" : ""}" style="font-size:13px" data-a="toggleDay" data-i="${i}">${d[0]}${d[1]}</button>`).join("")}</div>
     <div class="grid2" style="margin-top:12px"><div class="field"><label>About what time?</label><input id="sTime" type="time" value="${S.schedule.time}"></div>
@@ -965,6 +976,9 @@ function settingsSheet(first = false) {
     ${first ? `<div class="small muted" style="margin-bottom:8px">Unlocks coaching for your body: starting weights, strength levels and lean targets.</div>` : ""}
     <div class="grid3"><div class="field"><label>Height ft</label><input id="sFt" inputmode="numeric" value="${p.heightIn ? Math.floor(p.heightIn / 12) : ""}"></div><div class="field"><label>in</label><input id="sIn" inputmode="numeric" value="${p.heightIn ? p.heightIn % 12 : ""}"></div><div class="field"><label>Age</label><input id="sAge" inputmode="numeric" value="${p.age ?? ""}"></div></div>
     <div class="field"><label>Body weight (lb)</label><input id="sW" inputmode="decimal" value="${p.weight ?? ""}"></div>
+    <div class="eyebrow" style="margin:4px 0 4px">${first ? "4 · The look you're going for (optional)" : "Goal look"}</div>
+    <div class="small muted" style="margin-bottom:8px">${first ? "Sets your weight targets, protein and recommended workouts. Not sure? Skip it and pick later in Settings or on the Body tab." : "Tap again to clear it."}</div>
+    ${lookPicker()}
     ${first ? "" : `<div class="eyebrow" style="margin:6px 0 8px">Rest timer (seconds)</div>
     <div class="grid2"><div class="field"><label>Big lifts</label><input id="sRH" inputmode="numeric" value="${S.rest.heavy}"></div><div class="field"><label>Everything else</label><input id="sRL" inputmode="numeric" value="${S.rest.light}"></div></div>`}
     <button class="btn primary block" data-a="saveSettings" data-first="${first ? 1 : ""}">${first ? "Let's go" : "Save"}</button>
@@ -1000,6 +1014,15 @@ const A = {
   start: (b) => startWorkout(b.dataset.r),
   openWk: () => { ui.wkOpen = true; renderActive(); renderRest(); keepAwake(true); },
   minWk: () => { ui.wkOpen = false; render(); },
+  pickLook: (b) => {
+    S.profile.look = S.profile.look === b.dataset.id ? null : b.dataset.id; save(); render();
+    b.parentElement.querySelectorAll(".look").forEach((x) => x.classList.toggle("on", x.dataset.id === S.profile.look));
+    if (b.dataset.close && S.profile.look) { closeSheet(); toast(`Goal set: ${myLook().name}`, "check"); }
+  },
+  lookSheet: () => openSheet(`<h2>Your goal look</h2><div class="small dim" style="margin-bottom:12px">Pick the look you're going for. I'll set your weight targets, protein and recommended workouts around it. You can change it any time.</div>
+    ${lookPicker().replaceAll('data-a="pickLook"', 'data-a="pickLook" data-close="1"')}
+    ${S.profile.look ? `<button class="btn sm block" style="margin-top:10px" data-a="clearLook">Clear my goal</button>` : ""}`),
+  clearLook: () => { S.profile.look = null; save(); closeSheet(); render(); toast("Goal cleared"); },
   pickW: (b) => {
     const e = S.active.exercises[+b.dataset.i], v = +b.dataset.v, prev = pickSug(e).w;
     e.pick = v;

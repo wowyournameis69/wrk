@@ -204,3 +204,26 @@ export const RECOMMENDED = [
     items: [["pushup", 4, 10, 25], ["pike_pushup", 3, 6, 12], ["jump_squat", 3, 8, 12], ["glute_bridge", 3, 10, 15], ["diamond_pushup", 3, 8, 15], ["lying_leg_raise", 3, 10, 20], ["hollow_hold", 2, 20, 45], ["burpee", 2, 10, 15]],
     finisher: "Shadowboxing: 3 × 3 min rounds" },
 ];
+
+// Goal looks. rate = target body-weight change in lb/week, protein = grams per lb of body weight,
+// waist = target waist as a fraction of height (null = no waist target), recs = recommended routines first.
+export const LOOKS = [
+  { id: "skinny", name: "Skinny", sub: "Slim, light, visible abs", rate: [-0.5, 0], protein: [0.7, 0.9], waist: 0.43,
+    recs: ["shred", "six_pack", "anywhere", "cali_strength"],
+    plan: "Stay light. Hold your weight or drop up to 0.5 lb a week. Lift 3× a week so what you lose is fat, not muscle, and add cardio 2–3× a week." },
+  { id: "toned", name: "Toned", sub: "Lean with clear definition", rate: [-0.5, 0.25], protein: [0.8, 1.0], waist: 0.45,
+    recs: ["six_pack", "upper_chest", "arms_delts", "shred"],
+    plan: "Slow recomp: keep your weight within a few pounds while your lifts go up and your waist comes down. Higher reps (8–15) and a couple of short cardio finishers each week." },
+  { id: "fit", name: "Fit", sub: "Healthy, balanced, in shape", rate: [-0.25, 0.25], protein: [0.7, 0.9], waist: 0.47,
+    recs: ["anywhere", "athletic_legs", "v_taper", "shred"],
+    plan: "Keep your weight steady and train everything: 3 lifting days plus 1–2 cardio sessions. Consistency beats intensity here." },
+  { id: "athletic", name: "Athletic", sub: "Fast, explosive, shredded", rate: [-0.25, 0.25], protein: [0.8, 1.0], waist: 0.45,
+    recs: ["athletic_legs", "cali_strength", "v_taper", "six_pack"],
+    plan: "Recomp with power: keep weight steady, lift heavy for 3–8 reps, add jumps, sprints and calisthenics skills. More muscle on the same frame, sharper definition." },
+  { id: "built", name: "Built", sub: "Big muscle, bodybuilder size", rate: [0.25, 0.5], protein: [0.9, 1.1], waist: 0.48,
+    recs: ["v_taper", "upper_chest", "arms_delts", "athletic_legs"],
+    plan: "Lean bulk: gain 0.25–0.5 lb a week with a small calorie surplus. Train each muscle twice a week for 8–12 reps, and keep your waist from running away." },
+  { id: "strong", name: "Strong & thick", sub: "Powerlifter: big, heavy, strong", rate: [0.5, 1], protein: [0.9, 1.1], waist: null,
+    recs: ["athletic_legs", "v_taper", "arms_delts", "upper_chest"],
+    plan: "Eat to grow: gain 0.5–1 lb a week and chase heavy squats, bench and deadlifts in the 3–6 rep range. Strength is the scoreboard, not your waist." },
+];

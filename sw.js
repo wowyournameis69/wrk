@@ -1,6 +1,6 @@
 // WRK service worker: makes the app open instantly and work with no signal at the gym.
 // Bump VERSION whenever you change any file so phones pick up the update.
-const VERSION = "wrk-v10";
+const VERSION = "wrk-v11";
 const FILES = ["./", "index.html", "styles.css", "app.js", "data.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/logo.png", "icons/wrk-mark.png", "lock.js", "icons/ui/bell.png", "icons/ui/bolt.png", "icons/ui/brain.png", "icons/ui/check.png", "icons/ui/down.png", "icons/ui/eyes.png", "icons/ui/eyes2.png", "icons/ui/focus.png", "icons/ui/scales.png", "icons/ui/shout.png", "icons/ui/thumbs.png", "icons/ui/thumbs2.png", "icons/ui/up.png", "icons/ui/victory.png"];
 
 self.addEventListener("install", (e) => {
