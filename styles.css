@@ -237,3 +237,5 @@ nav.tabs button.on { color: var(--accent); }
 .set .n .ico { width: 18px; height: 18px; vertical-align: middle; }
 .btn.primary .ico, .pill.accent .ico, .toast .ico, .rest .ico { filter: brightness(0); }
 .backup-card { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.coach-tip .pick { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.coach-tip .pick .pill { padding: 7px 12px; font-size: 13px; }

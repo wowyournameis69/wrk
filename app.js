@@ -27,7 +27,7 @@ const I = {
 /* ================= State ================= */
 const defaults = () => ({
   v: 1,
-  profile: { heightIn: 70, weight: 150, age: 24, setup: false },
+  profile: { heightIn: null, weight: null, age: null, setup: false },
   days: 3,
   rot: 0,
   rest: { heavy: 150, light: 90 },
@@ -116,16 +116,22 @@ function suggest(id, lo, hi) {
     if (!last) return { w: "", note: `Aim for ${lo}–${hi} clean reps. Use assistance if you can't get ${lo}.` };
     const add = Math.max(...last.sets.map((s) => s.w || 0));
     const all = last.sets.every((s) => s.r >= hi);
-    return { w: add ? String(add) : "", note: all ? `↑ You hit ${hi}+ on every set. Add ${ex.inc || 5} lb or slow the tempo.` : `Beat last time: ${last.sets.map((s) => s.r).join(", ")} reps` };
+    if (all) { const go = add + (ex.inc || 5); return { w: String(go), up: true, go, keep: add, note: `You hit ${hi}+ reps on all ${last.sets.length} sets${add ? ` with +${add} lb` : ""}. Try +${go} lb this time, or slow the tempo.` }; }
+    return { w: add ? String(add) : "", note: `Beat last time: ${last.sets.map((s) => s.r).join(", ")} reps` };
   }
   if (!last) {
-    const w = ex.start < 5 ? r5(ex.start * S.profile.weight) : ex.start;
+    const bw = bodyWeightNow();
+    if (ex.start < 5 && !bw) return { w: "", note: "Pick a weight where the last rep is hard but clean. I'll set your next weight from there." };
+    const w = ex.start < 5 ? r5(ex.start * bw) : ex.start;
     return { w, note: `Start around ${w} lb. Pick a weight where the last rep is hard but clean.` };
   }
   const top = Math.max(...last.sets.map((s) => s.w));
   const all = last.sets.every((s) => s.w >= top && s.r >= hi);
-  if (all) return { w: top + ex.inc, note: `↑ You hit ${hi} reps on every set. Go up to ${top + ex.inc} lb.` };
-  return { w: top, note: `Stay at ${top} lb. Beat last time: ${last.sets.map((s) => s.r).join(", ")} reps` };
+  const reps = last.sets.map((s) => s.r).join(", "), n = last.sets.length;
+  if (all) return { w: top + ex.inc, up: true, go: top + ex.inc, keep: top, note: `You hit ${hi} reps on all ${n} sets at ${top} lb. Try ${top + ex.inc} lb this time.` };
+  const short = last.sets.every((s) => s.r < lo), down = top - ex.inc;
+  if (short && down > 0) return { w: down, down: true, go: down, keep: top, note: `Last time was ${reps} at ${top} lb, under your ${lo}–${hi} range. Drop to ${down} lb and own every rep.` };
+  return { w: top, note: `Stay at ${top} lb and beat last time: ${reps} reps.` };
 }
 function defaultRange(kind) { return kind === "time" ? [20, 45] : kind === "bw" ? [5, 12] : [8, 12]; }
 function mkEx(id, sets, lo, hi) {
@@ -179,7 +185,8 @@ const STANDARDS = [
 ];
 const LEVELS = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"];
 
-function bodyWeightNow() { const b = [...S.body].filter((x) => x.weight).sort((a, z) => a.date.localeCompare(z.date)); return b.at(-1)?.weight || S.profile.weight; }
+function bodyWeightNow() { const b = [...S.body].filter((x) => x.weight).sort((a, z) => a.date.localeCompare(z.date)); return b.at(-1)?.weight || S.profile.weight || null; }
+const hasStats = () => !!(S.profile.heightIn && bodyWeightNow());
 function setsByGroup(days, end = Date.now()) {
   const out = Object.fromEntries(MUSCLES.map((g) => [g, 0])), start = end - days * DAY;
   for (const w of S.workouts) { const t = new Date(w.date).getTime(); if (t < start || t > end) continue;
@@ -215,6 +222,7 @@ function coachInsights() {
   const out = [], now = Date.now(), bw = bodyWeightNow(), h = S.profile.heightIn;
   const add = (tone, icon, title, text, prio) => out.push({ tone, icon, title, text, prio });
   if (!S.workouts.length) {
+    if (!hasStats()) { add("tip", "eyes", "Want coaching for your body?", "Add your height and weight in Settings. I'll use them for starting weights, strength levels and lean targets.", 9); add("info", "victory", "First workout", "Start with the recommended day. I'll learn your strength from your first session and adjust every weight after that.", 8); return out; }
     const bmi = (703 * bw) / (h * h);
     add("info", "eyes", "Your build", `At ${Math.floor(h / 12)}'${h % 12}" and ${bw} lb (BMI ${bmi.toFixed(1)}) you're ${bmi < 20 ? "slim" : bmi < 24 ? "lean" : "solid"}. ${bmi < 23 ? "For the Bruce Lee look, build muscle with a small calorie surplus and keep your waist steady." : "Recomp: lift heavy, keep protein high and let your waist come down slowly."}`, 9);
     add("info", "victory", "First workout", "Start with the recommended day. I'll learn your strength from your first session and adjust every weight after that.", 8);
@@ -590,8 +598,7 @@ function insightHTML(x) {
 function coachCard() {
   const ins = coachInsights().slice(0, 2);
   return `<div class="card coach"><div class="card-head" style="margin-bottom:2px"><h2>${ico("brain")} WRK Coach</h2><button class="small" style="color:var(--accent);font-weight:700" data-a="tab" data-tab="progress">All notes ›</button></div>
-    ${ins.map(insightHTML).join("")}
-    <button class="btn block" style="margin-top:10px" data-a="coachPick">${ico("bolt")} Coach's Pick: a workout built for you today</button></div>`;
+    ${ins.map(insightHTML).join("")}</div>`;
 }
 function scoreRing(v) {
   const r = 42, c = 2 * Math.PI * r;
@@ -614,11 +621,11 @@ const VIEWS = {
       const items = resolveItems(day.items).filter((x) => x.id);
       hero = `<div class="card hero"><div class="eyebrow">Recommended next · Day ${idx + 1} of ${prog.rotation.length}</div>
         <div class="title">${esc(day.name)}</div><div class="dim">${esc(day.focus)}</div>
-        <div class="list" style="margin-top:10px">${items.map((x) => {
+        <div class="list" style="margin-top:10px">${items.slice(0, 3).map((x) => {
           const ex = getEx(x.id);
           return `<div class="row"><span>${esc(ex.name)}${x.orig ? `<br><span class="small muted">instead of ${esc(getEx(x.orig).name)}</span>` : ""}</span><span class="muted num small">${x.sets} × ${x.lo}–${x.hi}${ex.kind === "time" ? "s" : ""}</span></div>`;
         }).join("")}</div>
-        <div class="small muted" style="margin:6px 0 14px">Finisher: ${esc(day.finisher)}</div>
+        <button class="small" style="color:var(--accent);font-weight:700;margin:8px 0 14px" data-a="showRoutine" data-id="${key}">${items.length > 3 ? `+ ${items.length - 3} more exercises · ` : ""}See full workout ›</button>
         <button class="btn primary block" data-a="start" data-r="${key}">Start workout</button></div>`;
     }
     const recCard = (r) => `<button class="card" style="text-align:left;width:100%" data-a="showRoutine" data-id="${r.id}">
@@ -628,12 +635,15 @@ const VIEWS = {
       ${ios && !standalone ? `<div class="card small"><b>Install WRK:</b> tap the Share button in Safari, then <b>Add to Home Screen</b>. It'll open full-screen like a normal app.</div>` : ""}
       ${hero}
       ${S.active ? "" : backupCard()}
-      <div class="row-btns"><button class="btn" data-a="cardioSheet">+ Log cardio</button><button class="btn" data-a="start" ${S.active ? "disabled" : ""}>Empty workout</button></div>
-      ${coachCard()}
       ${scheduleCard()}
       <div class="card"><div class="card-head"><h2>This week</h2><span class="pill ${thisWeek >= S.days ? "accent" : ""} num">${thisWeek} / ${S.days} lifts</span></div>
         ${weekDots()}
         <div class="small muted" style="margin-top:10px">${streak ? `${ico("bolt")} ${streak}-week streak of hitting your goal.` : `Hit ${S.days} lifts this week to start a streak.`} Dashed = planned · outlined = cardio.</div></div>
+      ${coachCard()}
+      <div class="card"><div class="card-head" style="margin-bottom:10px"><h2>More ways to train</h2></div>
+        ${S.active ? "" : `<button class="btn block" style="justify-content:space-between;margin-bottom:8px" data-a="coachPick"><span>${ico("bolt")} Coach's Pick</span><span class="small muted">built from your week ›</span></button>
+        <button class="btn block" style="justify-content:space-between;margin-bottom:8px" data-a="start"><span>Empty workout</span><span class="small muted">pick as you go ›</span></button>`}
+        <button class="btn block" style="justify-content:space-between" data-a="cardioSheet"><span>+ Log cardio</span><span class="small muted">runs, rope, bike ›</span></button></div>
 
       <div class="card-head" style="margin:8px 2px 0"><h2>Your program</h2><span class="small muted">${esc(prog.name)}</span></div>
       <div class="card" style="padding:4px 16px"><div class="list">${prog.rotation.map((k, i) => `<button class="row" style="width:100%;text-align:left" data-a="showRoutine" data-id="${k}">
@@ -709,13 +719,13 @@ const VIEWS = {
       <div class="card coach"><div class="card-head" style="margin-bottom:2px"><h2>${ico("brain")} Coach notes</h2></div>
         ${coachInsights().map(insightHTML).join("") || `<div class="small muted">Nothing to flag. Keep putting in WRK.</div>`}
         <button class="btn block" style="margin-top:10px" data-a="coachPick">${ico("bolt")} Coach's Pick for today</button></div>
-      <div class="card"><div class="card-head"><h2>Strength level</h2><span class="small muted">at ${bodyWeightNow()} lb</span></div>
+      ${!bodyWeightNow() ? `<div class="card"><div class="card-head"><h2>Strength level</h2></div><div class="small dim">Log your body weight on the Body tab to see how your lifts stack up for your size.</div></div>` : `<div class="card"><div class="card-head"><h2>Strength level</h2><span class="small muted">at ${bodyWeightNow()} lb</span></div>
         <div class="list">${strengthLevels().map((x) => x.val == null
           ? `<div class="row"><span>${x.name}</span><span class="small muted">not logged yet</span></div>`
           : `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:baseline"><span>${x.name}</span><span><b>${x.level}</b> <span class="small muted num">${x.reps ? x.val + " reps" : "~" + fmtN(x.val) + " lb · " + x.ratio.toFixed(2) + "× BW"}</span></span></div>
             <div class="bar" style="margin:6px 0 3px"><i style="width:${x.pct * 100}%"></i></div>
             <div class="small muted">${x.next ? `${x.next} at ${x.nextTxt}${x.reps ? "" : " (est. max)"}` : "Top level. Legendary."}</div></div>`).join("")}</div>
-        <div class="small muted" style="margin-top:8px">Rough standards for your body weight. Lifts use your estimated 1-rep max.</div></div>
+        <div class="small muted" style="margin-top:8px">Rough standards for your body weight. Lifts use your estimated 1-rep max.</div></div>`}
       <div class="card"><div class="card-head"><h2>Muscle balance</h2><span class="small muted">sets this week</span></div>
         ${(() => { const st = setsByGroup(7); return MUSCLES.map((g) => { const t = SET_TARGET[g], v = st[g], max = t * 1.5;
           return `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between" class="small"><span>${g}</span><span class="num ${v >= t ? "" : "muted"}">${v} / ${t}${v >= t ? " " + ico("check") : ""}</span></div>
@@ -737,17 +747,17 @@ const VIEWS = {
   body() {
     const B = [...S.body].sort((a, b) => a.date.localeCompare(b.date));
     const ws = B.filter((b) => b.weight), wa = B.filter((b) => b.waist);
-    const cur = ws.at(-1)?.weight ?? S.profile.weight, first = ws[0]?.weight ?? cur, waist = wa.at(-1)?.waist;
-    const h = S.profile.heightIn, target = Math.round(h * 0.45 * 2) / 2, ratio = waist ? waist / h : null;
-    const protein = [Math.round(cur * 0.8), Math.round(cur * 1.0)];
-    const diff = cur - first;
+    const cur = ws.at(-1)?.weight ?? S.profile.weight ?? null, first = ws[0]?.weight ?? cur, waist = wa.at(-1)?.waist;
+    const h = S.profile.heightIn, target = h ? Math.round(h * 0.45 * 2) / 2 : null, ratio = waist && h ? waist / h : null;
+    const protein = cur ? [Math.round(cur * 0.8), Math.round(cur * 1.0)] : null;
+    const diff = cur ? cur - first : 0;
     const metric = ui.bodyMetric;
     const pts = (metric === "weight" ? ws : wa).map((b) => ({ t: new Date(b.date).getTime(), y: b[metric] }));
     const unit = metric === "weight" ? "lb" : "in";
     const groups = {};
     for (const p of ui.photos) (groups[p.date.slice(0, 10)] = groups[p.date.slice(0, 10)] || []).push(p);
     return `
-      <div class="grid2"><div class="stat"><div class="v num">${cur} <span class="small muted">lb</span></div><div class="l">Body weight ${ws.length > 1 ? `· ${diff >= 0 ? "+" : ""}${diff.toFixed(1)} since start` : ""}</div></div>
+      <div class="grid2"><div class="stat"><div class="v num">${cur ?? "—"} <span class="small muted">lb</span></div><div class="l">Body weight ${ws.length > 1 ? `· ${diff >= 0 ? "+" : ""}${diff.toFixed(1)} since start` : ""}</div></div>
         <div class="stat"><div class="v num">${waist ?? "—"} <span class="small muted">in</span></div><div class="l">Waist ${ratio ? `· ${ratio.toFixed(2)} of height` : ""}</div></div></div>
       <button class="btn primary block" data-a="bodySheet">+ Log weigh-in</button>
       <div class="card"><div class="card-head"><h2>Trend</h2></div>
@@ -755,10 +765,12 @@ const VIEWS = {
         ${lineChart("body", pts, (p) => `${p.y} ${unit} · ${fmtDate(p.t, { month: "short", day: "numeric" })}`, (v) => +v.toFixed(1))}</div>
       <div class="card"><div class="eyebrow">Your lean targets</div>
         <div class="list" style="margin-top:6px">
-          <div class="row"><span>Waist (shredded zone)</span><b class="num">≤ ${target}"</b></div>
-          <div class="row"><span>Protein per day</span><b class="num">${protein[0]}–${protein[1]} g</b></div>
+          <div class="row"><span>Waist (shredded zone)</span><b class="num">${target ? `≤ ${target}"` : "Add height in Settings"}</b></div>
+          <div class="row"><span>Protein per day</span><b class="num">${protein ? `${protein[0]}–${protein[1]} g` : "Log your weight"}</b></div>
           <div class="row"><span>Weigh-ins</span><b>Same time, 2–3×/week</b></div></div>
-        <div class="small dim" style="margin-top:8px">At ${cur} lb and ${Math.floor(h / 12)}'${h % 12}" you're already fairly lean. The play is a slow <b>recomp</b>: keep weight within a few pounds while your lifts go up and your waist stays the same or shrinks. That's how you get the Bruce Lee look: more muscle, same frame, sharper definition.</div></div>
+        <div class="small dim" style="margin-top:8px">${!(cur && h) ? `Add your height in Settings and log your weight, and I'll tailor these targets to your body.`
+          : (703 * cur) / (h * h) < 24 ? `At ${cur} lb and ${Math.floor(h / 12)}'${h % 12}" you're already fairly lean. The play is a slow <b>recomp</b>: keep weight within a few pounds while your lifts go up and your waist stays the same or shrinks. That's how you get the Bruce Lee look: more muscle, same frame, sharper definition.`
+          : `At ${cur} lb and ${Math.floor(h / 12)}'${h % 12}", the play is a slow <b>cut</b>: lose about 0.5–1 lb a week with high protein while your lifts hold or climb. Your waist coming down is the number that matters.`}</div></div>
       <div class="card"><div class="card-head"><h2>Progress photos</h2><button class="btn sm primary" data-a="photoSheet">+ Add</button></div>
         ${ui.photos.length >= 2 ? `<button class="btn sm block" style="margin-bottom:10px" data-a="compare">Compare first vs. latest</button>` : ""}
         ${ui.photos.length ? Object.entries(groups).reverse().map(([d, ps]) => `<div class="small muted" style="margin:6px 0">${fmtDate(d + "T12:00:00")}</div><div class="photos">${ps.map((p) => `<button class="ph" data-a="viewPhoto" data-id="${p.id}"><img src="${p.url}" alt=""><span>${esc(p.pose)}</span></button>`).join("")}</div>`).join("") : `<div class="small muted">Take front, side and back shots every 2–4 weeks in the same light. Photos stay on your phone only.</div>`}
@@ -795,8 +807,22 @@ function renderActive() {
     </main>`;
   o.scrollTop = scroll;
 }
+// The coach's suggestion, with the lifter's Go/Keep choice applied.
+function pickSug(e) {
+  const sug = suggest(e.id, e.lo, e.hi);
+  if (sug.go != null && e.pick != null) sug.w = e.pick === sug.keep && getEx(e.id).kind === "bw" && !sug.keep ? "" : String(e.pick);
+  return sug;
+}
+function coachNote(e, i, sug) {
+  const icon = sug.up ? "up" : sug.down ? "down" : "brain";
+  if (sug.go == null) return `<div class="ex-tip">${ico(icon)} ${esc(sug.note)}</div>`;
+  const bw = getEx(e.id).kind === "bw", lbl = (v) => (bw ? (v ? `+${v} lb` : "bodyweight") : `${v} lb`);
+  const chosen = e.pick ?? sug.go;
+  return `<div class="ex-tip coach-tip">${ico(icon)} ${esc(sug.note)}
+    <div class="pick"><button class="pill ${chosen === sug.go ? "accent" : ""}" data-a="pickW" data-i="${i}" data-v="${sug.go}">${sug.up ? "Go up" : "Drop"} to ${lbl(sug.go)}</button><button class="pill ${chosen === sug.keep ? "accent" : ""}" data-a="pickW" data-i="${i}" data-v="${sug.keep}">Keep ${lbl(sug.keep)}</button></div></div>`;
+}
 function exCard(e, i) {
-  const ex = getEx(e.id), sug = suggest(e.id, e.lo, e.hi), last = lastFor(e.id);
+  const ex = getEx(e.id), sug = pickSug(e), last = lastFor(e.id);
   const kind = ex.kind;
   const lastTxt = last ? last.sets.map((s) => (kind === "weight" ? `${s.w}×${s.r}` : kind === "time" ? `${s.r}s` : `${s.w ? "+" + s.w + "×" : ""}${s.r}`)).join(", ") : null;
   const wHead = kind === "weight" ? "lb" : kind === "bw" ? "+lb" : "", rHead = kind === "time" ? "sec" : "reps";
@@ -804,7 +830,7 @@ function exCard(e, i) {
     <div class="ex-top"><div><div class="ex-name">${esc(ex.name)}</div>
       <div class="ex-meta">${e.sets.length} × ${e.lo}–${e.hi}${kind === "time" ? "s" : ""} · ${esc(ex.muscle)}${lastTxt ? ` · Last: ${lastTxt}` : ""}</div></div>
       <button class="icon-btn" data-a="exMenu" data-i="${i}" aria-label="Exercise options">${I.dots}</button></div>
-    <div class="ex-tip">${esc(sug.note)}</div>
+    ${coachNote(e, i, sug)}
     <div class="sets">
       <div class="set hdr"><span style="text-align:center">Set</span>${kind === "time" ? `<span style="grid-column:span 2;text-align:center">${rHead}</span>` : `<span style="text-align:center">${wHead}</span><span style="text-align:center">${rHead}</span>`}<span></span></div>
       ${e.sets.map((s, j) => {
@@ -916,7 +942,7 @@ function cardioSheet(pre) {
 function bodySheet() {
   const last = [...S.body].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
   openSheet(`<h2>Log weigh-in</h2>
-    <div class="grid2"><div class="field"><label>Weight (lb)</label><input id="bW" inputmode="decimal" placeholder="${last?.weight ?? S.profile.weight}"></div>
+    <div class="grid2"><div class="field"><label>Weight (lb)</label><input id="bW" inputmode="decimal" placeholder="${last?.weight ?? S.profile.weight ?? ""}"></div>
     <div class="field"><label>Waist (in, at belly button)</label><input id="bWaist" inputmode="decimal" placeholder="${last?.waist ?? "e.g. 30"}"></div></div>
     <div class="field"><label>Date</label><input id="bDate" type="date" value="${ymd(new Date())}"></div>
     <button class="btn primary block" data-a="saveBody">Save</button>`);
@@ -924,17 +950,21 @@ function bodySheet() {
 function settingsSheet(first = false) {
   const p = S.profile;
   openSheet(`<h2>${first ? "Welcome to WRK" : "Settings"}</h2>
-    ${first ? `<div class="dim small" style="margin-bottom:14px">Your stats are already filled in. Pick the days and time you want to train. <b>Not sure? Start with 3 days.</b> You can change it any time here.</div>` : ""}
-    <div class="eyebrow" style="margin-bottom:8px">Workout days <span id="dayCount" style="text-transform:none;letter-spacing:0">(${S.schedule.days.length}/week)</span></div>
+    ${first ? `<div class="dim small" style="margin-bottom:14px">Three quick things and you're in. You can change any of it later in Settings.</div>` : ""}
+    <div class="eyebrow" style="margin-bottom:8px">${first ? "1 · " : ""}Workout days <span id="dayCount" style="text-transform:none;letter-spacing:0">(${S.schedule.days.length}/week)</span></div>
     <div class="seg" id="daysSeg" style="gap:3px">${DOW.map((d, i) => `<button class="${S.schedule.days.includes(i) ? "on" : ""}" style="font-size:13px" data-a="toggleDay" data-i="${i}">${d[0]}${d[1]}</button>`).join("")}</div>
     <div class="grid2" style="margin-top:12px"><div class="field"><label>About what time?</label><input id="sTime" type="time" value="${S.schedule.time}"></div>
       <div class="field"><label>Remind me</label><select id="sLead">${[[0, "At that time"], [15, "15 min before"], [30, "30 min before"], [60, "1 hour before"]].map(([v, l]) => `<option value="${v}" ${S.schedule.lead === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
     <div class="small dim" id="progNote" style="margin:0 0 16px"><b>${esc(program().name)}</b>: ${esc(program().note)}</div>
     ${first ? "" : `<button class="btn block" style="justify-content:space-between;margin-bottom:10px" data-a="remind"><span>${ico("bell")} Workout reminders</span><span class="muted small">${S.schedule.calAdded ? "On ›" : "Set up ›"}</span></button>`}
+    ${first ? `<div class="eyebrow" style="margin-bottom:8px">2 · Where do you train?</div>
+    <div id="gymPills" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${Object.keys(GYM_PRESETS).map((g) => `<button class="pill ${[...GYM_PRESETS[g]].sort().join() === [...S.equipment].sort().join() ? "accent" : ""}" style="padding:6px 12px" data-a="gymPreset" data-p="${g}" data-first="1">${g}</button>`).join("")}</div>
+    <div class="small muted" style="margin-bottom:16px">Workouts swap in exercises your gym can do. Fine-tune it later in Settings → My gym.</div>` : ""}
     ${first ? "" : `<button class="btn block" style="justify-content:space-between;margin-bottom:16px" data-a="gym"><span>${ico("thumbs2")} My gym equipment</span><span class="muted small">${S.equipment.length} of ${EQUIPMENT.length} ›</span></button>`}
-    <div class="eyebrow" style="margin-bottom:8px">You</div>
-    <div class="grid3"><div class="field"><label>Height ft</label><input id="sFt" inputmode="numeric" value="${Math.floor(p.heightIn / 12)}"></div><div class="field"><label>in</label><input id="sIn" inputmode="numeric" value="${p.heightIn % 12}"></div><div class="field"><label>Age</label><input id="sAge" inputmode="numeric" value="${p.age}"></div></div>
-    <div class="field"><label>Starting weight (lb)</label><input id="sW" inputmode="decimal" value="${p.weight}"></div>
+    <div class="eyebrow" style="margin-bottom:${first ? 4 : 8}px">${first ? "3 · Your stats (optional)" : "You"}</div>
+    ${first ? `<div class="small muted" style="margin-bottom:8px">Unlocks coaching for your body: starting weights, strength levels and lean targets.</div>` : ""}
+    <div class="grid3"><div class="field"><label>Height ft</label><input id="sFt" inputmode="numeric" value="${p.heightIn ? Math.floor(p.heightIn / 12) : ""}"></div><div class="field"><label>in</label><input id="sIn" inputmode="numeric" value="${p.heightIn ? p.heightIn % 12 : ""}"></div><div class="field"><label>Age</label><input id="sAge" inputmode="numeric" value="${p.age ?? ""}"></div></div>
+    <div class="field"><label>Body weight (lb)</label><input id="sW" inputmode="decimal" value="${p.weight ?? ""}"></div>
     ${first ? "" : `<div class="eyebrow" style="margin:6px 0 8px">Rest timer (seconds)</div>
     <div class="grid2"><div class="field"><label>Big lifts</label><input id="sRH" inputmode="numeric" value="${S.rest.heavy}"></div><div class="field"><label>Everything else</label><input id="sRL" inputmode="numeric" value="${S.rest.light}"></div></div>`}
     <button class="btn primary block" data-a="saveSettings" data-first="${first ? 1 : ""}">${first ? "Let's go" : "Save"}</button>
@@ -970,11 +1000,18 @@ const A = {
   start: (b) => startWorkout(b.dataset.r),
   openWk: () => { ui.wkOpen = true; renderActive(); renderRest(); keepAwake(true); },
   minWk: () => { ui.wkOpen = false; render(); },
+  pickW: (b) => {
+    const e = S.active.exercises[+b.dataset.i], v = +b.dataset.v, prev = pickSug(e).w;
+    e.pick = v;
+    // Update sets you haven't done yet that still had the old suggestion typed in
+    for (const st of e.sets) if (!st.done && st.w !== "" && String(st.w) === String(prev)) st.w = "";
+    save(); renderActive();
+  },
   check: (b) => {
     ensureAudio();
     const i = +b.dataset.ex, j = +b.dataset.set, e = S.active.exercises[i], s = e.sets[j], ex = getEx(e.id);
     if (s.done) { s.done = false; s.pr = false; save(); renderActive(); return; }
-    const sug = suggest(e.id, e.lo, e.hi), last = lastFor(e.id);
+    const sug = pickSug(e), last = lastFor(e.id);
     if (s.w === "" && ex.kind === "weight" && sug.w !== "") s.w = String(sug.w);
     if (s.w === "" && ex.kind === "bw" && sug.w) s.w = String(sug.w);
     if (s.r === "") s.r = String(last?.sets[j]?.r ?? e.lo);
@@ -1064,7 +1101,10 @@ const A = {
   },
   gym: () => gymSheet(),
   toggleEq: (b) => { const k = b.dataset.k; S.equipment = S.equipment.includes(k) ? S.equipment.filter((x) => x !== k) : [...S.equipment, k]; save(); gymSheet(); render(); },
-  gymPreset: (b) => { S.equipment = [...GYM_PRESETS[b.dataset.p]]; save(); gymSheet(); render(); },
+  gymPreset: (b) => {
+    S.equipment = [...GYM_PRESETS[b.dataset.p]]; save(); render();
+    if (b.dataset.first) b.parentElement.querySelectorAll(".pill").forEach((x) => x.classList.toggle("accent", x === b)); else gymSheet();
+  },
   restAdj: (b) => { if (ui.rest) { ui.rest.end += +b.dataset.d * 1000; renderRest(); } },
   restSkip: () => { ui.rest = null; renderRest(); renderActive(); },
   cardioSheet: (b) => cardioSheet(b.dataset.pre === "finisher" ? S.active?.finisher : ""),
@@ -1134,7 +1174,7 @@ const A = {
     if (w) S.profile.weight = w;
     if ($("#sRH")) { S.rest.heavy = num("sRH") || 150; S.rest.light = num("sRL") || 90; }
     readScheduleInputs();
-    if (b.dataset.first) { S.profile.setup = true; if (!S.body.length) S.body.push({ id: uid(), date: new Date().toISOString(), weight: S.profile.weight, waist: null }); }
+    if (b.dataset.first) { S.profile.setup = true; if (!S.body.length && S.profile.weight) S.body.push({ id: uid(), date: new Date().toISOString(), weight: S.profile.weight, waist: null }); }
     save(); closeSheet(); render(); toast(b.dataset.first ? "You're set. Let's put in WRK." : "Saved");
   },
   resetRot: () => { S.rot = 0; save(); closeSheet(); render(); toast("Program restarted at Day 1"); },
